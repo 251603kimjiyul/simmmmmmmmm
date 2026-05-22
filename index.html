@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Siwm~Siwm~ Water falling off your skin</title>
+    <style>
+        /* 기본 스타일 초기화 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            font-family: 'Malgun Gothic', dotum, sans-serif;
+            overflow: hidden;
+            background-color: #e0f7fa; /* 전체 서비스 배경을 시원한 수영장 물빛으로 설정 */
+        }
+
+        /* 화면을 좌우 2분할하는 컨테이너 */
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 왼쪽 사이드바 (타이틀 + 검색창 + 결과 리스트) */
+        .sidebar {
+            width: 380px;
+            height: 100%;
+            background-color: rgba(240, 250, 255, 0.95); /* 반투명한 연하늘색으로 청량감 부여 */
+            display: flex;
+            flex-direction: column;
+            border-right: 2px solid #bce3f7;
+            z-index: 10;
+            box-shadow: 3px 0 15px rgba(0,0,0,0.1);
+        }
+
+        /* 🌊 사이드바 상단 타이틀 영역 */
+        .pool-header {
+            width: 100%;
+            padding: 20px 15px;
+            background: linear-gradient(135deg, #4fc3f7, #0288d1);
+            color: white;
+            text-align: center;
+            border-bottom: 3px solid #01579b;
+        }
+        .pool-header h1 {
+            font-size: 24px;
+            font-family: 'Comic Sans MS', sans-serif;
+            font-weight: 900;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            margin-bottom: 5px;
+        }
+        .pool-header p {
+            font-size: 13px;
+            letter-spacing: 1px;
+            opacity: 0.9;
+        }
+
+        /* 검색 영역 */
+        .search-box {
+            padding: 20px 15px;
+            background-color: #fff;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .search-form {
+            display: flex;
+            gap: 8px;
+        }
+        .search-input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #4fc3f7;
+            border-radius: 25px;
+            font-size: 14px;
+            outline: none;
+            padding-left: 20px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .search-input:focus {
+            border-color: #0288d1;
+        }
+        .search-button {
+            padding: 12px 22px;
+            background: linear-gradient(to bottom, #4fc3f7, #29b6f6);
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            color: white;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.16);
+            transition: all 0.2s;
+        }
+        .search-button:hover {
+            background: #0288d1;
+            transform: translateY(-1px);
+        }
+
+        /* 결과 리스트 영역 */
+        .result-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            list-style: none;
+        }
+        .result-item {
+            padding: 18px;
+            border-bottom: 1px solid #eaeaea;
+            background-color: #fff;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            transition: all 0.2s ease-in-out;
+            border: 1px solid transparent;
+        }
+        .result-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(79,195,247,0.3);
+            background-color: #f7fcff;
+            border-color: #bce3f7;
+        }
+        .result-item .place-name {
+            font-size: 17px;
+            font-weight: bold;
+            color: #01579b;
+            margin-bottom: 6px;
+        }
+        .result-item .address {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.4;
+        }
+        .result-item .phone {
+            font-size: 12px;
+            color: #0288d1;
+            margin-top: 6px;
+            font-weight: bold;
+        }
+        .result-item .distance {
+            font-size: 12px;
+            color: #ff5722;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+        /* 오른쪽 지도 영역 */
+        .map-container {
+            flex: 1;
+            height: 100%;
+        }
+
+        /* 🏖️ 지도에 표시될 귀여운 튜브 커스텀 마커 */
+        .tube-marker {
+            font-size: 36px;
+            animation: markerBounce 0.6s ease-in-out infinite alternate;
+            cursor: pointer;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.25);
+        }
+        @keyframes markerBounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-8px); }
+        }
+
+        /* 🌊 [핵심 추가] 화면 전체를 부유하는 수영장 튜브 애니메이션 레이어 */
+        .full-screen-pool {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* 클릭 및 드래그가 하단 지도/리스트에 그대로 통과하도록 설정 */
+            z-index: 999; /* 화면 최상단에 배치 */
+            overflow: hidden;
+        }
+
+        /* 둥둥 떠다니는 캐릭터 객체 공통 스타일 */
+        .floating-character {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        .floating-character .emoji {
+            font-size: 50px;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.15));
+        }
+        .floating-character .bubble-text {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1.5px solid #4fc3f7;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #01579b;
+            margin-top: -5px;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* 사방 대각선 및 물결 흐름 무한 애니메이션 정의 */
+        @keyframes drift1 {
+            0% { top: 10%; left: -10%; transform: rotate(0deg); }
+            50% { top: 25%; left: 50%; transform: rotate(15deg) translateY(-10px); }
+            100% { top: 15%; left: 110%; transform: rotate(-10deg); }
+        }
+        @keyframes drift2 {
+            0% { bottom: -10%; left: 80%; transform: rotate(10deg); }
+            50% { bottom: 40%; left: 40%; transform: rotate(-20deg) translateY(15px); }
+            100% { bottom: 90%; left: -10%; transform: rotate(5deg); }
+        }
+        @keyframes drift3 {
+            0% { top: 80%; left: -10%; transform: rotate(-5deg); }
+            50% { top: 60%; left: 45%; transform: rotate(20deg) translateY(-12px); }
+            100% { top: 75%; left: 110%; transform: rotate(0deg); }
+        }
+        @keyframes drift4 {
+            0% { top: -10%; left: 30%; transform: rotate(0deg); }
+            50% { top: 50%; left: 75%; transform: rotate(-15deg) translateX(10px); }
+            100% { top: 110%; left: 50%; transform: rotate(15deg); }
+        }
+
+        /* 각 캐릭터별 애니메이션 시간 및 루트 지정 */
+        .char1 { animation: drift1 25s linear infinite; }
+        .char2 { animation: drift2 30s linear infinite; }
+        .char3 { animation: drift3 28s linear infinite; }
+        .char4 { animation: drift4 32s linear infinite; }
+
+        /* 💦 Siwm~Siwm~ 시그니처 모달 팝업 창 */
+        .custom-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.7);
+            width: 340px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            z-index: 10000;
+            padding: 25px;
+            text-align: center;
+            display: none;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid #4fc3f7;
+        }
+        .custom-popup.active {
+            display: block;
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        .popup-title {
+            font-size: 26px;
+            color: #00bcd4;
+            font-weight: 900;
+            margin-bottom: 15px;
+            font-family: 'Comic Sans MS', sans-serif;
+            letter-spacing: 1px;
+            animation: textPulse 0.8s ease-in-out infinite alternate;
+        }
+        @keyframes textPulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05); }
+        }
+        .popup-place {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #222;
+        }
+        .popup-text {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+        .popup-close-btn {
+            margin-top: 18px;
+            padding: 10px 28px;
+            background: linear-gradient(to right, #4fc3f7, #00bcd4);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(0,188,212,0.3);
+            transition: background 0.2s;
+        }
+        .popup-close-btn:hover {
+            background: #0288d1;
+        }
+        .popup-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(1, 87, 155, 0.4);
+            backdrop-filter: blur(2px);
+            z-index: 9999;
+            display: none;
+        }
+        .popup-overlay.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="full-screen-pool">
+        <div class="floating-character char1">
+            <span class="emoji">🦩</span>
+            <span class="bubble-text">Just drifting!</span>
+        </div>
+        <div class="floating-character char2">
+            <span class="emoji">🐊</span>
+            <span class="bubble-text">So cool!</span>
+        </div>
+        <div class="floating-character char3">
+            <span class="emoji">🍩</span>
+            <span class="bubble-text">Siwm~Siwm~!</span>
+        </div>
+        <div class="floating-character char4">
+            <span class="emoji">🐢</span>
+            <span class="bubble-text">Splashing!</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="pool-header">
+                <h1>Siwm~Siwm~</h1>
+                <p>Water falling off your skin</p>
+            </div>
+
+            <div class="search-box">
+                <form class="search-form" onsubmit="searchPools(event)">
+                    <input type="text" id="keyword" class="search-input" placeholder="수영장 또는 워터파크를 입력하세요!" required>
+                    <button type="submit" class="search-button">🏖️ 검색</button>
+                </form>
+            </div>
+            <ul id="placesList" class="result-list"></ul>
+        </div>
+
+        <div id="map" class="map-container"></div>
+    </div>
+
+    <div id="popupOverlay" class="popup-overlay" onclick="closePopup()"></div>
+    <div id="customPopup" class="custom-popup">
+        <div class="popup-title">💦 Siwm~Siwm~ 💦</div>
+        <div id="popPlace" class="popup-place">장소 이름</div>
+        <div id="popAddress" class="popup-text">구체적 위치 주소</div>
+        <div id="popPhone" class="popup-text" style="color:#0288d1; font-weight: bold;">전화번호</div>
+        <div id="popDistance" class="popup-text" style="color:#ff5722; font-weight:bold;">예상 거리</div>
+        <button class="popup-close-btn" onclick="closePopup()">시원하게 닫기</button>
+    </div>
+
+    <script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=7efab4bba64837f7b765ae1bafe04800&libraries=services&autoload=false"></script>
+    
+    <script>
+        // 전역 변수 관리
+        let map;
+        let placesService;
+        let customOverlays = []; // 생성된 튜브 마커들을 추적할 배열
+        let userLocation = null; // 유저 현재 위치 좌표
+
+        // 카카오맵 맵 엔진 안정적 로딩구현
+        kakao.maps.load(function() {
+            initMap();
+        });
+
+        // 지도 기본 초기화 함수
+        function initMap() {
+            const mapContainer = document.getElementById('map');
+            let defaultCenter = new kakao.maps.LatLng(37.566826, 126.9786567); // 위치 권한 거부 시 서울 중심 기본값
+            
+            const mapOptions = {
+                center: defaultCenter,
+                level: 5 // 확대 레벨 5 조건 고정
+            };
+
+            map = new kakao.maps.Map(mapContainer, mapOptions);
+            placesService = new kakao.maps.services.Places();
+
+            // Geolocation 사용자 브라우저 현재 위치 탐색
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const currentLat = position.coords.latitude;
+                        const currentLng = position.coords.longitude;
+                        userLocation = new kakao.maps.LatLng(currentLat, currentLng);
+
+                        // 지도의 초점을 획득한 현재 위치로 매끄럽게 변경
+                        map.setCenter(userLocation);
+
+                        // 내 위치 오버레이 커스텀 마커 빌드 (귀여운 아기오리 마커 디자인)
+                        const userMarkerContent = '<div style="font-size:34px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));">🐤<span style="font-size:11px; font-weight:bold; display:block; background:#fff; border-radius:8px; padding:2px 6px; border:2px solid #4fc3f7; text-align:center; color:#01579b;">내위치</span></div>';
+                        const userOverlay = new kakao.maps.CustomOverlay({
+                            position: userLocation,
+                            content: userMarkerContent,
+                            yAnchor: 1
+                        });
+                        userOverlay.setMap(map);
+                    },
+                    function(error) {
+                        console.error("위치 추적 권한 승인이 거부되었거나 오류가 발생했습니다.", error);
+                    }
+                );
+            }
+        }
+
+        // 수영장 및 워터파크 조건 검색 제어 함수
+        function searchPools(event) {
+            event.preventDefault(); 
+            const keyword = document.getElementById('keyword').value.trim();
+
+            if (!keyword) {
+                alert('검색어를 입력해 주세요!');
+                return;
+            }
+
+            // 지시 조건 검증용 예외 처리
+            if (!keyword.includes('수영장') && !keyword.includes('워터파크')) {
+                alert("수영장 감성을 살리기 위해 검색어에 '수영장' 또는 '워터파크' 단어를 포함하여 입력해주세요! 🛟");
+                return;
+            }
+
+            // 카테고리 코드 혼선 에러 해결을 위해 카테고리를 제외하고 반경(Radius) 필터 위주로 세팅
+            let searchOptions = {
+                location: userLocation ? userLocation : map.getCenter(),
+                radius: 15000 // 검색 권역 반경 15km 설정
+            };
+
+            placesService.keywordSearch(keyword, placesSearchCB, searchOptions);
+        }
+
+        // 장소 검색 완료 시 진입 콜백 함수
+        function placesSearchCB(data, status, pagination) {
+            if (status === kakao.maps.services.Status.OK) {
+                displayPoolPlaces(data);
+            } else if (status === kakao.maps.services.Status.ZERO_RESULT) {
+                alert('앗! 현재 내 주변 권역에서 해당 조건의 수영장/워터파크를 찾지 못했습니다 😢');
+            } else {
+                alert('검색 연동 도중 알 수 없는 통신 에러가 발생했습니다.');
+            }
+        }
+
+        // 가공된 장소 데이터를 지도 마커와 리스트 뷰에 표현하는 빌더 함수
+        function displayPoolPlaces(places) {
+            const listElement = document.getElementById('placesList');
+            clearOverlaysAndList();
+
+            const bounds = new kakao.maps.LatLngBounds();
+
+            places.forEach((place) => {
+                const placePosition = new kakao.maps.LatLng(place.y, place.x);
+                
+                // 유저 좌표기반 직선거리 계산 엔진 구동
+                let distanceText = "거리 정보 없음";
+                if (userLocation) {
+                    const distance = calculateDistance(
+                        userLocation.getLat(), userLocation.getLng(),
+                        placePosition.getLat(), placePosition.getLng()
+                    );
+                    distanceText = `예상 거리 약 ${distance.toFixed(1)} km`;
+                }
+
+                // 🎈 1. 카카오 지도 오버레이 영역에 귀여운 '구조용 튜브(🛟)' 배치
+                const markerContent = document.createElement('div');
+                markerContent.className = 'tube-marker';
+                markerContent.innerHTML = '🛟'; 
+                
+                const customOverlay = new kakao.maps.CustomOverlay({
+                    position: placePosition,
+                    content: markerContent,
+                    yAnchor: 1
+                });
+                
+                // 마커 엘리먼트 클릭 액션 바인딩
+                markerContent.onclick = function() {
+                    openSiwmSiwmPopup(place, distanceText, placePosition);
+                };
+
+                customOverlay.setMap(map);
+                customOverlays.push(customOverlay);
+                bounds.extend(placePosition);
+
+                // 📝 2. 왼쪽 결과 목록 리스트 생성 및 삽입
+                const itemElement = document.createElement('li');
+                itemElement.className = 'result-item';
+                itemElement.innerHTML = `
+                    <div class="place-name">🏊‍♂️ ${place.place_name}</div>
+                    <div class="address">📍 ${place.road_address_name ? place.road_address_name : place.address_name}</div>
+                    ${place.phone ? `<div class="phone">📞 Tel: ${place.phone}</div>` : ''}
+                    <div class="distance">✨ ${distanceText}</div>
+                `;
+
+                // 리스트 개별 행 클릭 시 이벤트 처리
+                itemElement.onclick = function() {
+                    openSiwmSiwmPopup(place, distanceText, placePosition);
+                };
+
+                listElement.appendChild(itemElement);
+            });
+
+            // 매칭된 수영장들이 지도 내에 다 잡히도록 카메라 포커싱 자동 핏팅
+            map.setBounds(bounds);
+        }
+
+        // 조건 명시 시그니처 문구 "Siwm~Siwm~" 활성화 전용 모달 팝업 제어 함수
+        function openSiwmSiwmPopup(place, distanceText, position) {
+            map.setCenter(position);
+            map.setLevel(3); // 상세 조회를 위해 타겟 줌인 스케일 고정 조정
+
+            // 모달 매핑 바인딩
+            document.getElementById('popPlace').innerText = place.place_name;
+            document.getElementById('popAddress').innerText = `위치: ${place.road_address_name ? place.road_address_name : place.address_name}`;
+            document.getElementById('popPhone').innerText = place.phone ? `연락처: ${place.phone}` : "연락처 미등록 장소";
+            document.getElementById('popDistance').innerText = `⚡ ${distanceText}`;
+
+            // 스타일 토글 클래스 부여
+            document.getElementById('customPopup').classList.add('active');
+            document.getElementById('popupOverlay').classList.add('active');
+        }
+
+        // 팝업 비활성화 클로징 처리 함수
+        function closePopup() {
+            document.getElementById('customPopup').classList.remove('active');
+            document.getElementById('popupOverlay').classList.remove('active');
+        }
+
+        // 새로운 쿼리 입력 시 기존 오버레이와 텍스트 노드를 메모리에서 정리하는 가비지 콜렉팅 함수
+        function clearOverlaysAndList() {
+            customOverlays.forEach(overlay => overlay.setMap(null));
+            customOverlays = [];
+            document.getElementById('placesList').innerHTML = '';
+            closePopup();
+        }
+
+        // Haversine 공식을 사용해 구면 위경도 공간상의 정확한 직선 도보 거리를 도출하는 함수
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const earthRadius = 6371; // 지구 평균 반경 단위 km
+            const deltaLat = (lat2 - lat1) * Math.PI / 180;
+            const deltaLng = (lng2 - lng1) * Math.PI / 180;
+            
+            const calcA = Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
+                         Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                         Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2);
+                         
+            const calcC = 2 * Math.atan2(Math.sqrt(calcA), Math.sqrt(1 - calcA));
+            return earthRadius * calcC;
+        }
+    </script>
+</body>
+</html>
